@@ -14,7 +14,6 @@ services:
       - 8085:8085 # qbittorrent
       - 9696:9696 # Prowlarr
       - 8686:8686 # Lidarr
-      - 8787:8787 # Readarr
       - 6767:6767 # Bazarr
     volumes:
       - /mnt/zfs/appdata/gluetun:/gluetun
@@ -84,16 +83,3 @@ services:
       - /mnt/zfs/appdata/lidarr:/config
       - /mnt/zfs/data:/data
 
-  readarr:
-    image: ghcr.io/hotio/readarr:latest
-    container_name: readarr
-    restart: unless-stopped
-    network_mode: "service:gluetun"
-    environment:
-      - PUID=1000
-      - PGID=100
-      - UMASK=002
-      - TZ=${TZ}
-    volumes:
-      - /mnt/zfs/appdata/readarr:/config
-      - /mnt/zfs/data:/data
