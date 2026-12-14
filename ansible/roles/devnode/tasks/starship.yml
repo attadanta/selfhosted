@@ -1,6 +1,6 @@
 # See https://github.com/starship/starship/releases
 - name: Determine starship release suffix
-  set_fact:
+  ansible.builtin.set_fact:
     starship_release_suffix: "{{ ansible_architecture }}-unknown-linux-musl"
 
 - name: Setup starship
