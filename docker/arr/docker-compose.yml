@@ -44,18 +44,6 @@ services:
       - /mnt/zfs/appdata/qbittorrent:/config
       - /mnt/zfs/data:/data
 
-  overseerr:
-    image: sctx/overseerr:latest
-    container_name: overseerr
-    restart: unless-stopped
-    ports:
-      - 5005:5005
-    environment:
-      - PORT=5005
-      - TZ=${TZ}
-    volumes:
-      - /mnt/zfs/appdata/overseerr:/app/config
-
   prowlarr:
     image: ghcr.io/hotio/prowlarr:latest
     container_name: prowlarr
