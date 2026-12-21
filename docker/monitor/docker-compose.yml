@@ -87,11 +87,15 @@ services:
   # Pings healthchecks.io every 5 minutes while the local Healthchecks answers
   # /health (gunicorn up, database readable), and reports /fail when it
   # doesn't. If the NAS, its internet or this stack's network goes away, the
-  # pings stop and healthchecks.io alerts.
+  # pings stop and healthchecks.io alerts. It starts only once the image's own
+  # healthcheck passes (Healthchecks runs its migrations before it listens),
+  # and retries refused connections, so a deploy or restart doesn't send /fail.
   watchdog:
     image: curlimages/curl:8.24.0
     network_mode: service:tailscale
-    depends_on: [healthchecks]
+    depends_on:
+      healthchecks:
+        condition: service_healthy
     environment:
       HCIO_PING_URL: ${HCIO_PING_URL:-}
     entrypoint: ["/bin/sh", "-c"]
@@ -102,7 +106,7 @@ services:
           while :; do sleep 3600; done
         fi
         while :; do
-          if curl -fsS -m 10 -o /dev/null http://127.0.0.1:8000/health; then
+          if curl -fsS -m 10 --retry 5 --retry-delay 10 --retry-connrefused -o /dev/null http://127.0.0.1:8000/health; then
             url=$$HCIO_PING_URL
           else
             echo "local Healthchecks is not healthy"; url=$$HCIO_PING_URL/fail
