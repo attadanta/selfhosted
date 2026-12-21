@@ -1,0 +1,113 @@
+# The monitoring stack on the homelab NAS, deployed as a Portainer stack. See
+# the README section "Monitoring".
+#
+# Everything shares the tailscale container's network, which joins the infra
+# tailnet (not the family one) as `monitor`. karuna reaches it over the tailnet:
+#   Healthchecks pings  http://monitor.<tailnet>.ts.net:8000/ping/<uuid>
+#   Beszel agent        http://monitor.<tailnet>.ts.net:8090
+# All connections are inbound, so tailscale runs in userspace mode: no TUN
+# device and no extra capabilities. It forwards incoming tailnet connections to
+# the same port on 127.0.0.1, where the services listen.
+#
+# The web UIs are also published on the NAS's LAN address. Healthchecks uses
+# HC_LAN_PORT there, because Portainer's Edge tunnel usually holds port 8000.
+#
+# Alerts go straight to Fastmail's SMTP, never through karuna's relay. If the
+# NAS, the house's internet or Healthchecks itself goes down, the watchdog stops
+# pinging a check on healthchecks.io, and that service alerts instead.
+#
+# State lives on the NAS's ZFS pool, one dataset per container under
+# /mnt/zfs/appdata, like the other stacks there, so Duplicati backs it up.
+# Create the datasets before the first deploy (README, "Deploying the stack").
+#
+# Variables are listed in .env.example. In Portainer, load them with
+# "Load variables from .env file" under the stack's environment variables.
+
+name: monitor
+
+services:
+  tailscale:
+    image: tailscale/tailscale:v1.106
+    environment:
+      TS_AUTHKEY: ${TS_AUTHKEY:-}            # only read until the node is logged in
+      TS_HOSTNAME: ${TS_HOSTNAME:-monitor}
+      TS_STATE_DIR: /var/lib/tailscale
+      TS_USERSPACE: "true"
+    volumes:
+      - /mnt/zfs/appdata/tailscale-monitor:/var/lib/tailscale
+    ports:
+      - "${HC_LAN_PORT:-8800}:8000"
+      - "${BESZEL_LAN_PORT:-8090}:8090"
+    restart: unless-stopped
+
+  healthchecks:
+    image: healthchecks/healthchecks:v5.1
+    network_mode: service:tailscale
+    depends_on: [tailscale]
+    environment:
+      DEBUG: "False"
+      SECRET_KEY: ${HC_SECRET_KEY:?set HC_SECRET_KEY}
+      SITE_NAME: ${HC_SITE_NAME:-Monitor}
+      # Links in mails and the UI point at the LAN address; ping URLs at the
+      # tailnet name, which is the one karuna can reach.
+      SITE_ROOT: http://${NAS_HOST:?set NAS_HOST}:${HC_LAN_PORT:-8800}
+      PING_ENDPOINT: http://${TS_HOSTNAME:-monitor}.${TAILNET_DNS:?set TAILNET_DNS}:8000/ping/
+      # 127.0.0.1 for the Beszel heartbeat, which pings from inside the stack.
+      ALLOWED_HOSTS: ${NAS_HOST},${TS_HOSTNAME:-monitor}.${TAILNET_DNS},127.0.0.1
+      REGISTRATION_OPEN: "False"
+      DB: sqlite
+      DB_NAME: /data/hc.sqlite
+      DEFAULT_FROM_EMAIL: ${HC_FROM_EMAIL:?set HC_FROM_EMAIL}
+      EMAIL_HOST: smtp.fastmail.com
+      EMAIL_PORT: "587"
+      EMAIL_USE_TLS: "True"
+      EMAIL_HOST_USER: ${FASTMAIL_USER:?set FASTMAIL_USER}
+      EMAIL_HOST_PASSWORD: ${FASTMAIL_APP_PASSWORD:?set FASTMAIL_APP_PASSWORD}
+      GUNICORN_WORKERS: "2"
+    volumes:
+      - /mnt/zfs/appdata/healthchecks:/data    # owned by 999:999, the image's hc user
+    restart: unless-stopped
+
+  beszel:
+    image: henrygd/beszel:0.21
+    network_mode: service:tailscale
+    depends_on: [tailscale]
+    environment:
+      APP_URL: http://${NAS_HOST}:${BESZEL_LAN_PORT:-8090}
+      # Agents connect to the hub over WebSocket; the hub never dials out.
+      DISABLE_SSH: "true"
+      # A Healthchecks check on this stack, so a dead hub raises an alert.
+      # Empty until that check exists.
+      HEARTBEAT_URL: ${BESZEL_HEARTBEAT_URL:-}
+      HEARTBEAT_METHOD: GET
+    volumes:
+      - /mnt/zfs/appdata/beszel:/beszel_data
+    restart: unless-stopped
+
+  # Pings healthchecks.io every 5 minutes while the local Healthchecks answers
+  # /health (gunicorn up, database readable), and reports /fail when it
+  # doesn't. If the NAS, its internet or this stack's network goes away, the
+  # pings stop and healthchecks.io alerts.
+  watchdog:
+    image: curlimages/curl:8.24.0
+    network_mode: service:tailscale
+    depends_on: [healthchecks]
+    environment:
+      HCIO_PING_URL: ${HCIO_PING_URL:-}
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        if [ -z "$$HCIO_PING_URL" ]; then
+          echo "HCIO_PING_URL is empty: nothing to ping"
+          while :; do sleep 3600; done
+        fi
+        while :; do
+          if curl -fsS -m 10 -o /dev/null http://127.0.0.1:8000/health; then
+            url=$$HCIO_PING_URL
+          else
+            echo "local Healthchecks is not healthy"; url=$$HCIO_PING_URL/fail
+          fi
+          curl -fsS -m 10 --retry 3 -o /dev/null "$$url" || echo "ping to healthchecks.io failed"
+          sleep 300
+        done
+    restart: unless-stopped
