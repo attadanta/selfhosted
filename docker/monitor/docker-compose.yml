@@ -7,7 +7,8 @@
 #   Beszel agent        http://monitor.<tailnet>.ts.net:8090
 # All connections are inbound, so tailscale runs in userspace mode: no TUN
 # device and no extra capabilities. It forwards incoming tailnet connections to
-# the same port on 127.0.0.1, where the services listen.
+# the same port on 127.0.0.1, where the services listen. The one exception is
+# the NAS's own Beszel agent, which runs on the host network.
 #
 # The web UIs are also published on the NAS's LAN address. Healthchecks uses
 # HC_LAN_PORT there, because Portainer's Edge tunnel usually holds port 8000.
@@ -82,6 +83,31 @@ services:
       HEARTBEAT_METHOD: GET
     volumes:
       - /mnt/zfs/appdata/beszel:/beszel_data
+    restart: unless-stopped
+
+  # The NAS's own Beszel agent. It runs on the host network so it sees the
+  # host's interfaces rather than a container's, and dials the hub over
+  # WebSocket through the port the tailscale container publishes on the host.
+  # The hub never dials agents, so the agent's SSH listener is off too. The
+  # alpine image ships the ZFS tools, which with /dev/zfs let the agent report
+  # the pools and datasets under /mnt/zfs on its own.
+  # KEY and TOKEN come from the hub's "Add system" dialog; until they're set,
+  # the agent exits and restarts.
+  beszel-agent:
+    image: henrygd/beszel-agent:0.21-alpine
+    network_mode: host
+    depends_on: [beszel]
+    environment:
+      HUB_URL: http://localhost:${BESZEL_LAN_PORT:-8090}
+      KEY: ${BESZEL_AGENT_KEY:-}
+      TOKEN: ${BESZEL_AGENT_TOKEN:-}
+      DISABLE_SSH: "true"
+      DATA_DIR: /var/lib/beszel-agent
+    devices:
+      - /dev/zfs:/dev/zfs
+    volumes:
+      - /mnt/zfs/appdata/beszel-agent:/var/lib/beszel-agent   # holds the agent's fingerprint
+      - /var/run/docker.sock:/var/run/docker.sock:ro
     restart: unless-stopped
 
   # Pings healthchecks.io every 5 minutes while the local Healthchecks answers
