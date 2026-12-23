@@ -12,6 +12,8 @@ services:
     volumes:
       - /mnt/zfs/appdata/duplicati:/config
       - /mnt/zfs/appdata/duplicati-backups:/backups
-      - /mnt/zfs:/source
+      # rslave: datasets created or mounted on the host after the container
+      # starts show up under /source too, without a restart.
+      - /mnt/zfs:/source:rslave
     ports:
       - 8200:8200
