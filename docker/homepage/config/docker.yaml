@@ -1,0 +1,9 @@
+---
+# https://gethomepage.dev/configs/docker/
+#
+# The read-only socket proxy in this stack. `server: nas` in services.yaml
+# refers to this name.
+
+nas:
+  host: dockerproxy
+  port: 2375

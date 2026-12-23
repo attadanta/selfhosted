@@ -1,0 +1,16 @@
+---
+# https://gethomepage.dev/configs/info-widgets/
+#
+# Kept small on purpose: the Unraid and Beszel cards already cover the NAS's
+# load and storage.
+
+- datetime:
+    text_size: xl
+    format:
+      dateStyle: long
+      timeStyle: short
+      hourCycle: h23
+
+- search:
+    provider: duckduckgo
+    target: _blank

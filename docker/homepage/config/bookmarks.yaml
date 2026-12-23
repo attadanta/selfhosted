@@ -1,0 +1,16 @@
+---
+# https://gethomepage.dev/configs/bookmarks/
+#
+# Things outside the house that the homelab depends on.
+
+- Outside:
+    - healthchecks.io:
+        - abbr: HC
+          href: https://healthchecks.io/
+          description: Watches the monitor stack
+    - Tailscale:
+        - abbr: TS
+          href: https://login.tailscale.com/admin/machines
+    - Fastmail:
+        - abbr: FM
+          href: https://app.fastmail.com/

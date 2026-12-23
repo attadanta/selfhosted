@@ -1,0 +1,29 @@
+---
+# https://gethomepage.dev/configs/settings/
+
+title: Homelab
+theme: dark
+color: slate
+headerStyle: clean
+statusStyle: dot
+hideVersion: true
+disableIndexing: true
+
+# Groups from services.yaml. Monitoring gets the widest row: it's the one to
+# read at a glance.
+layout:
+  Monitoring:
+    style: row
+    columns: 5
+  Network:
+    style: row
+    columns: 3
+  Media:
+    style: row
+    columns: 3
+  Downloads:
+    style: row
+    columns: 5
+  Home & files:
+    style: row
+    columns: 3

@@ -1,0 +1,82 @@
+# The homelab dashboard on the NAS (gethomepage.dev), deployed as a Portainer
+# stack. It's the front door to every web UI, with a live summary from Uptime
+# Kuma, Beszel, Healthchecks, Portainer and Unraid so those only need opening
+# when something is red. It's meant for me alone, so it sits behind Homepage's
+# own password gate on the LAN.
+#
+# The config lives in this repo, in config/, and is mounted read-only: the repo
+# is the source of truth, never edits made on the NAS. Every file Homepage looks
+# for is present, so it never tries to copy its samples into the folder, and it
+# logs to stdout only (Portainer shows the logs). Its startup warning that it
+# "could not chown /app/config" is expected and harmless. To deploy a config
+# change:
+#   rsync -av --delete docker/homepage/config/ root@<nas>:/mnt/zfs/appdata/homepage/
+# then reload the page, or restart the container if a change doesn't show.
+#
+# Secrets (API keys, passwords) are never in config/. They are stack variables,
+# passed in as HOMEPAGE_VAR_* and referenced in the YAML as
+# {{HOMEPAGE_VAR_NAME}}. A widget whose key is still empty shows an API error
+# until it's filled in. Variables are listed in .env.example; in Portainer, load
+# them with "Load variables from .env file".
+#
+# Container status dots come from the Docker API through a read-only socket
+# proxy, so Homepage itself never touches the socket and runs unprivileged.
+
+name: homepage
+
+services:
+  homepage:
+    image: ghcr.io/gethomepage/homepage:v2.11.0
+    depends_on: [dockerproxy]
+    environment:
+      PUID: "1000"
+      PGID: "100"
+      LOG_TARGETS: stdout                     # the config folder is read-only
+      HOMEPAGE_ALLOWED_HOSTS: ${NAS_HOST:?set NAS_HOST}:${HOMEPAGE_LAN_PORT:-3000}
+      # Password gate (new in v2). No OIDC here: there's no identity provider.
+      HOMEPAGE_AUTH_ENABLED: "true"
+      HOMEPAGE_AUTH_SECRET: ${HOMEPAGE_AUTH_SECRET:?set HOMEPAGE_AUTH_SECRET}
+      HOMEPAGE_AUTH_PASSWORD: ${HOMEPAGE_AUTH_PASSWORD:?set HOMEPAGE_AUTH_PASSWORD}
+      HOMEPAGE_EXTERNAL_URL: http://${NAS_HOST}:${HOMEPAGE_LAN_PORT:-3000}
+      # Used in the YAML for every service on the NAS itself.
+      HOMEPAGE_VAR_NAS_HOST: ${NAS_HOST}
+      # Monitoring
+      HOMEPAGE_VAR_UNRAID_KEY: ${UNRAID_KEY:-}
+      HOMEPAGE_VAR_PORTAINER_KEY: ${PORTAINER_KEY:-}
+      HOMEPAGE_VAR_BESZEL_USER: ${BESZEL_USER:-}
+      HOMEPAGE_VAR_BESZEL_PASSWORD: ${BESZEL_PASSWORD:-}
+      HOMEPAGE_VAR_HC_KEY: ${HC_KEY:-}
+      # Network
+      HOMEPAGE_VAR_PIHOLE_KEY: ${PIHOLE_KEY:-}
+      HOMEPAGE_VAR_NPM_USER: ${NPM_USER:-}
+      HOMEPAGE_VAR_NPM_PASSWORD: ${NPM_PASSWORD:-}
+      # Media
+      HOMEPAGE_VAR_PLEX_TOKEN: ${PLEX_TOKEN:-}
+      HOMEPAGE_VAR_IMMICH_KEY: ${IMMICH_KEY:-}
+      # Downloads
+      HOMEPAGE_VAR_QBIT_USER: ${QBIT_USER:-}
+      HOMEPAGE_VAR_QBIT_PASSWORD: ${QBIT_PASSWORD:-}
+      HOMEPAGE_VAR_PROWLARR_KEY: ${PROWLARR_KEY:-}
+      HOMEPAGE_VAR_LIDARR_KEY: ${LIDARR_KEY:-}
+      HOMEPAGE_VAR_BAZARR_KEY: ${BAZARR_KEY:-}
+      # Home & files
+      HOMEPAGE_VAR_HASS_TOKEN: ${HASS_TOKEN:-}
+      HOMEPAGE_VAR_SYNCTHING_KEY: ${SYNCTHING_KEY:-}
+      HOMEPAGE_VAR_DUPLICATI_PASSWORD: ${DUPLICATI_PASSWORD:-}
+    volumes:
+      - /mnt/zfs/appdata/homepage:/app/config:ro
+    ports:
+      - "${HOMEPAGE_LAN_PORT:-3000}:3000"
+    restart: unless-stopped
+
+  # Read-only Docker API for the status dots: container listing and stats only,
+  # no POST, so nothing can be started, stopped or created through it. Not
+  # published; Homepage reaches it on the stack's network as dockerproxy:2375.
+  dockerproxy:
+    image: ghcr.io/tecnativa/docker-socket-proxy:3.4
+    environment:
+      CONTAINERS: "1"
+      POST: "0"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    restart: unless-stopped

@@ -1,0 +1,196 @@
+---
+# https://gethomepage.dev/configs/services/
+#
+# One group per kind of service. `server: nas` with `container:` gives each card
+# a status dot (and CPU/memory on click) from the Docker API; `widget:` adds the
+# live numbers. Secrets come from the stack's HOMEPAGE_VAR_* variables.
+#
+# The services on the br0 network (Pi-hole, NPM, Home Assistant) have their own
+# LAN addresses, from the README. If their widgets time out while the rest
+# work, turn on "Host access to custom networks" in Unraid's Docker settings:
+# with macvlan, the NAS and its bridge containers can't reach br0 otherwise.
+
+- Monitoring:
+    - Unraid:
+        href: http://{{HOMEPAGE_VAR_NAS_HOST}}
+        icon: unraid.png
+        description: The NAS
+        widget:
+          type: unraid
+          url: http://{{HOMEPAGE_VAR_NAS_HOST}}
+          key: "{{HOMEPAGE_VAR_UNRAID_KEY}}"
+          fields: ["status", "cpu", "memoryPercent", "arrayUsedPercent"]
+    - Uptime Kuma:
+        href: http://{{HOMEPAGE_VAR_NAS_HOST}}:3001
+        icon: uptime-kuma.png
+        description: Is everything answering?
+        server: nas
+        container: uptimekuma
+        widget:
+          type: uptimekuma
+          url: http://{{HOMEPAGE_VAR_NAS_HOST}}:3001
+          # Kuma has no read API; the widget reads a status page. Make one
+          # with this slug and put every monitor on it.
+          slug: homepage
+    - Beszel:
+        href: http://{{HOMEPAGE_VAR_NAS_HOST}}:8090
+        icon: beszel.png
+        description: Hosts and containers
+        server: nas
+        container: monitor-beszel-1
+        widget:
+          type: beszel
+          url: http://{{HOMEPAGE_VAR_NAS_HOST}}:8090
+          username: "{{HOMEPAGE_VAR_BESZEL_USER}}"
+          password: "{{HOMEPAGE_VAR_BESZEL_PASSWORD}}"
+          version: 2                            # Beszel 0.9 and later
+    - Healthchecks:
+        href: http://{{HOMEPAGE_VAR_NAS_HOST}}:8800
+        icon: healthchecks.png
+        description: Cron jobs and backups
+        server: nas
+        container: monitor-healthchecks-1
+        widget:
+          type: healthchecks
+          url: http://{{HOMEPAGE_VAR_NAS_HOST}}:8800
+          key: "{{HOMEPAGE_VAR_HC_KEY}}"
+    - Portainer:
+        href: http://{{HOMEPAGE_VAR_NAS_HOST}}:9000
+        icon: portainer.png
+        description: Stacks
+        server: nas
+        container: portainer
+        widget:
+          type: portainer
+          url: http://{{HOMEPAGE_VAR_NAS_HOST}}:9000
+          env: 1                                # the ID at the end of the environment's URL
+          key: "{{HOMEPAGE_VAR_PORTAINER_KEY}}"
+
+- Network:
+    - Router:
+        href: http://192.168.0.1
+        icon: mdi-router-network
+        description: 192.168.0.1
+    - Pi-hole:
+        href: http://192.168.0.2/admin
+        icon: pi-hole.png
+        description: DNS and DHCP
+        server: nas
+        container: pihole
+        widget:
+          type: pihole
+          url: http://192.168.0.2
+          version: 6
+          key: "{{HOMEPAGE_VAR_PIHOLE_KEY}}"
+    - Nginx Proxy Manager:
+        href: http://192.168.0.4:81
+        icon: nginx-proxy-manager.png
+        description: Reverse proxy and certificates
+        server: nas
+        container: nginx-proxy-manager
+        widget:
+          type: npm
+          url: http://192.168.0.4:81
+          username: "{{HOMEPAGE_VAR_NPM_USER}}"
+          password: "{{HOMEPAGE_VAR_NPM_PASSWORD}}"
+
+- Media:
+    - Plex:
+        href: http://{{HOMEPAGE_VAR_NAS_HOST}}:32400/web
+        icon: plex.png
+        server: nas
+        container: plex
+        widget:
+          type: plex
+          url: http://{{HOMEPAGE_VAR_NAS_HOST}}:32400
+          key: "{{HOMEPAGE_VAR_PLEX_TOKEN}}"
+    - Immich:
+        href: http://{{HOMEPAGE_VAR_NAS_HOST}}:2283
+        icon: immich.png
+        server: nas
+        container: immich_server
+        widget:
+          type: immich
+          url: http://{{HOMEPAGE_VAR_NAS_HOST}}:2283
+          key: "{{HOMEPAGE_VAR_IMMICH_KEY}}"
+          version: 2                            # Immich 1.118 and later
+    - PhotoPrism:
+        # https:// instead if PHOTOPRISM_SITE_URL in its stack uses it.
+        href: http://{{HOMEPAGE_VAR_NAS_HOST}}:2342
+        icon: photoprism.png
+
+- Downloads:
+    - qBittorrent:
+        href: http://{{HOMEPAGE_VAR_NAS_HOST}}:8085
+        icon: qbittorrent.png
+        server: nas
+        container: qbittorrent
+        widget:
+          type: qbittorrent
+          url: http://{{HOMEPAGE_VAR_NAS_HOST}}:8085
+          username: "{{HOMEPAGE_VAR_QBIT_USER}}"
+          password: "{{HOMEPAGE_VAR_QBIT_PASSWORD}}"
+    - Prowlarr:
+        href: http://{{HOMEPAGE_VAR_NAS_HOST}}:9696
+        icon: prowlarr.png
+        server: nas
+        container: prowlarr
+        widget:
+          type: prowlarr
+          url: http://{{HOMEPAGE_VAR_NAS_HOST}}:9696
+          key: "{{HOMEPAGE_VAR_PROWLARR_KEY}}"
+    - Lidarr:
+        href: http://{{HOMEPAGE_VAR_NAS_HOST}}:8686
+        icon: lidarr.png
+        server: nas
+        container: lidarr
+        widget:
+          type: lidarr
+          url: http://{{HOMEPAGE_VAR_NAS_HOST}}:8686
+          key: "{{HOMEPAGE_VAR_LIDARR_KEY}}"
+    - Bazarr:
+        href: http://{{HOMEPAGE_VAR_NAS_HOST}}:6767
+        icon: bazarr.png
+        server: nas
+        container: bazarr
+        widget:
+          type: bazarr
+          url: http://{{HOMEPAGE_VAR_NAS_HOST}}:6767
+          key: "{{HOMEPAGE_VAR_BAZARR_KEY}}"
+    - Gluetun:
+        # No UI; the card is here for the status dot, since every downloader
+        # shares its network and goes down with it.
+        icon: gluetun.png
+        description: Mullvad VPN for the downloaders
+        server: nas
+        container: gluetun
+
+- Home & files:
+    - Home Assistant:
+        href: http://192.168.0.5:8123
+        icon: home-assistant.png
+        server: nas
+        container: homeassistant
+        widget:
+          type: homeassistant
+          url: http://192.168.0.5:8123
+          key: "{{HOMEPAGE_VAR_HASS_TOKEN}}"
+    - Syncthing:
+        href: http://{{HOMEPAGE_VAR_NAS_HOST}}:8384
+        icon: syncthing.png
+        server: nas
+        container: syncthing
+        widget:
+          type: syncthing
+          url: http://{{HOMEPAGE_VAR_NAS_HOST}}:8384
+          key: "{{HOMEPAGE_VAR_SYNCTHING_KEY}}"
+    - Duplicati:
+        href: http://{{HOMEPAGE_VAR_NAS_HOST}}:8200
+        icon: duplicati.png
+        description: Backups of /mnt/zfs
+        server: nas
+        container: duplicati
+        widget:
+          type: duplicati
+          url: http://{{HOMEPAGE_VAR_NAS_HOST}}:8200
+          password: "{{HOMEPAGE_VAR_DUPLICATI_PASSWORD}}"
