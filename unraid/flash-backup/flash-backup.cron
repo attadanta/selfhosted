@@ -1,4 +1,6 @@
 # Mirror the flash drive to the ZFS pool for Duplicati (unraid/flash-backup in
-# the selfhosted repo). Unraid installs /boot/config/plugins/*/*.cron into
-# root's crontab at boot. Keep it ahead of Duplicati's nightly job.
+# the selfhosted repo). Goes in /boot/config/plugins/dynamix/: update_cron,
+# which runs at boot, reads the .cron files there and those of installed
+# plugins only, and flash-backup isn't one. Keep it ahead of Duplicati's
+# nightly job.
 30 2 * * * bash /boot/config/plugins/flash-backup/flash-backup.sh >/dev/null 2>&1

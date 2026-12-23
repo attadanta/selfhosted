@@ -36,12 +36,14 @@ files from the copy.
    zfs create zfs/appdata/unraid-flash
    ```
 
-2. Copy the files onto the stick. Cron picks up any
-   `/boot/config/plugins/*/*.cron` file:
+2. Copy the files onto the stick. The cron file goes in `dynamix/`, not beside
+   the script: `update_cron` only reads `.cron` files from there and from the
+   folders of installed plugins, which this isn't:
 
    ```sh
    ssh root@192.168.0.3 mkdir -p /boot/config/plugins/flash-backup
-   scp flash-backup.sh flash-backup.cron root@192.168.0.3:/boot/config/plugins/flash-backup/
+   scp flash-backup.sh root@192.168.0.3:/boot/config/plugins/flash-backup/
+   scp flash-backup.cron root@192.168.0.3:/boot/config/plugins/dynamix/
    ```
 
 3. In Healthchecks, add a check `unraid-flash`: period 1 day, grace 2 hours.
